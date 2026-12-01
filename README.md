@@ -4,6 +4,8 @@
 
 ### Plan smarter. Travel better. ✨
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-f59e0b?style=for-the-badge&logo=vercel)](https://ai-travel-planner-eight-murex.vercel.app/)
+
 An AI-powered travel planning application that creates personalized trip itineraries based on your destination, budget, travel style, interests, duration, and number of travelers.
 
 <br>
