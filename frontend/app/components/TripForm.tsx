@@ -135,13 +135,18 @@ export default function TripForm({
                                 type="number"
                                 min={1}
                                 max={30}
-                                value={days}
-                                onChange={(e) =>
+                                value={days === 0 ? "" : days}
+                                onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === "") {
+                                        setDays(0);
+                                        return;
+                                    }
+                                    setDays(Math.min(30, Math.max(0, Number(raw) || 0)));
+                                }}
+                                onBlur={(e) =>
                                     setDays(
-                                        Math.min(
-                                            30,
-                                            Math.max(1, Number(e.target.value) || 1)
-                                        )
+                                        Math.min(30, Math.max(1, Number(e.target.value) || 1))
                                     )
                                 }
                                 className="w-full rounded-xl border border-amber-900/40 bg-stone-950 px-4 py-4 pr-20 text-white outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
@@ -150,6 +155,23 @@ export default function TripForm({
                             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-amber-200/40">
                                 days
                             </span>
+                        </div>
+
+                        <div className="mt-4">
+                            <input
+                                type="range"
+                                min={1}
+                                max={30}
+                                step={1}
+                                value={Math.max(1, days)}
+                                onChange={(e) => setDays(Number(e.target.value))}
+                                className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-stone-700 accent-amber-500"
+                            />
+
+                            <div className="mt-2 flex justify-between text-xs text-amber-200/40">
+                                <span>1 day</span>
+                                <span>30 days</span>
+                            </div>
                         </div>
                     </div>
 
@@ -164,13 +186,18 @@ export default function TripForm({
                                 type="number"
                                 min={1}
                                 max={50}
-                                value={travelers}
-                                onChange={(e) =>
+                                value={travelers === 0 ? "" : travelers}
+                                onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === "") {
+                                        setTravelers(0);
+                                        return;
+                                    }
+                                    setTravelers(Math.min(50, Math.max(0, Number(raw) || 0)));
+                                }}
+                                onBlur={(e) =>
                                     setTravelers(
-                                        Math.min(
-                                            50,
-                                            Math.max(1, Number(e.target.value) || 1)
-                                        )
+                                        Math.min(50, Math.max(1, Number(e.target.value) || 1))
                                     )
                                 }
                                 className="w-full rounded-xl border border-amber-900/40 bg-stone-950 px-4 py-4 pr-24 text-white outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
@@ -179,6 +206,23 @@ export default function TripForm({
                             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-amber-200/40">
                                 people
                             </span>
+                        </div>
+
+                        <div className="mt-4">
+                            <input
+                                type="range"
+                                min={1}
+                                max={50}
+                                step={1}
+                                value={Math.max(1, travelers)}
+                                onChange={(e) => setTravelers(Number(e.target.value))}
+                                className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-stone-700 accent-amber-500"
+                            />
+
+                            <div className="mt-2 flex justify-between text-xs text-amber-200/40">
+                                <span>1 person</span>
+                                <span>50 people</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -359,7 +403,9 @@ export default function TripForm({
                         disabled={
                             loading ||
                             !destination.trim() ||
-                            !country?.trim()
+                            !country?.trim() ||
+                            days < 1 ||
+                            travelers < 1
                         }
                         className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/20 transition hover:from-amber-400 hover:to-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
