@@ -10,10 +10,10 @@ export default function TripSummary({
     totalBudget,
 }: TripSummaryProps) {
     return (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+        <section className="rounded-2xl border border-amber-900/40 bg-stone-900 p-6 sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row">
                 <div>
-                    <p className="text-sm font-medium text-blue-400">
+                    <p className="text-sm font-medium text-amber-400">
                         YOUR AI-GENERATED TRIP
                     </p>
 
@@ -22,8 +22,8 @@ export default function TripSummary({
                     </h2>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 px-5 py-4">
-                    <p className="text-xs text-slate-500">
+                <div className="rounded-xl bg-stone-950 px-5 py-4">
+                    <p className="text-xs text-amber-200/40">
                         Estimated total
                     </p>
 
@@ -33,7 +33,7 @@ export default function TripSummary({
                 </div>
             </div>
 
-            <p className="mt-5 leading-7 text-slate-300">
+            <p className="mt-5 leading-7 text-amber-100/80">
                 {summary || "Generating your trip summary..."}
             </p>
         </section>

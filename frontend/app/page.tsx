@@ -22,17 +22,17 @@ export default function Home() {
   ========================================================= */
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-stone-950 text-white">
 
       {/* =================================================
           HERO
       ================================================= */}
 
-      <section className="border-b border-slate-800">
+      <section className="border-b border-amber-900/40">
 
         <div className="mx-auto max-w-6xl px-6 py-16 text-center">
 
-          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-blue-400">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-amber-400">
             AI Travel Planner
           </p>
 
@@ -40,7 +40,7 @@ export default function Home() {
             Plan your perfect trip
           </h1>
 
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-400">
+          <p className="mx-auto mt-5 max-w-2xl text-lg text-amber-200/60">
             Tell us where you want to go,
             how much you want to spend,
             and what you love.
@@ -115,10 +115,10 @@ export default function Home() {
         ================================================= */}
 
         {trip.isStreaming && (
-          <div className="mx-auto mt-6 flex max-w-3xl items-center justify-center gap-3 rounded-xl border border-blue-800/60 bg-blue-950/40 p-4 text-sm text-blue-300 shadow-lg shadow-blue-500/10">
+          <div className="mx-auto mt-6 flex max-w-3xl items-center justify-center gap-3 rounded-xl border border-amber-800/60 bg-amber-950/40 p-4 text-sm text-amber-300 shadow-lg shadow-amber-500/10">
             <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-blue-500" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-500" />
             </span>
             <span className="font-medium">
               {trip.streamingPhase || "Generating your travel plan in real time..."}
@@ -190,7 +190,7 @@ export default function Home() {
                 trip.resetTrip
               }
 
-              className="mt-8 w-full rounded-xl border border-slate-700 px-6 py-3 font-semibold transition hover:bg-slate-900"
+              className="mt-8 w-full rounded-xl border border-amber-900/50 px-6 py-3 font-semibold transition hover:bg-amber-950/40"
             >
               Plan another trip
             </button>
@@ -237,7 +237,7 @@ export default function Home() {
           FOOTER
       ================================================= */}
 
-      <footer className="mt-16 border-t border-slate-800">
+      <footer className="mt-16 border-t border-amber-900/40">
 
         <div className="mx-auto max-w-6xl px-6 py-10">
 
@@ -251,7 +251,7 @@ export default function Home() {
                 AI Travel Planner
               </p>
 
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-amber-200/40">
                 Created by Rangan Saha
               </p>
 
@@ -269,7 +269,7 @@ export default function Home() {
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
 
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition-all hover:-translate-y-1 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-400"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-900/50 bg-stone-900 text-amber-500/60 transition-all hover:-translate-y-1 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-400"
               >
 
                 <svg
@@ -292,7 +292,7 @@ export default function Home() {
                 rel="noopener noreferrer"
                 aria-label="GitHub"
 
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition-all hover:-translate-y-1 hover:border-white hover:bg-white/10 hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-900/50 bg-stone-900 text-amber-500/60 transition-all hover:-translate-y-1 hover:border-white hover:bg-white/10 hover:text-white"
               >
 
                 <svg
@@ -315,7 +315,7 @@ export default function Home() {
                 rel="noopener noreferrer"
                 aria-label="Instagram"
 
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition-all hover:-translate-y-1 hover:border-pink-500 hover:bg-pink-500/10 hover:text-pink-400"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-900/50 bg-stone-900 text-amber-500/60 transition-all hover:-translate-y-1 hover:border-pink-500 hover:bg-pink-500/10 hover:text-pink-400"
               >
 
                 <svg
@@ -360,7 +360,7 @@ export default function Home() {
                 rel="noopener noreferrer"
                 aria-label="Facebook"
 
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition-all hover:-translate-y-1 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-400"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-900/50 bg-stone-900 text-amber-500/60 transition-all hover:-translate-y-1 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-400"
               >
 
                 <svg
@@ -381,9 +381,9 @@ export default function Home() {
 
           {/* Bottom line */}
 
-          <div className="mt-8 border-t border-slate-800 pt-6 text-center">
+          <div className="mt-8 border-t border-amber-900/40 pt-6 text-center">
 
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-amber-200/30">
               © 2026 AI Travel Planner. All rights reserved.
             </p>
 

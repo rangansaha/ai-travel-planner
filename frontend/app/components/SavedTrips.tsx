@@ -31,7 +31,7 @@ export default function SavedTrips({
 
         onClick={onToggle}
 
-        className="mx-auto flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-slate-700 hover:bg-slate-900"
+        className="mx-auto flex items-center gap-3 rounded-xl border border-amber-900/40 bg-stone-900/60 px-5 py-3 text-sm font-semibold text-amber-100/70 transition hover:border-amber-800/60 hover:bg-stone-900"
       >
 
         <span>
@@ -42,14 +42,14 @@ export default function SavedTrips({
           Saved Trips
         </span>
 
-        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+        <span className="rounded-full bg-stone-800 px-2 py-0.5 text-xs text-amber-200/50">
           {
             trips.length
           }
         </span>
 
         <span
-          className={`ml-1 text-xs text-slate-500 transition-transform duration-200 ${isOpen
+          className={`ml-1 text-xs text-amber-200/40 transition-transform duration-200 ${isOpen
             ? "rotate-180"
             : ""
             }`}
@@ -62,19 +62,19 @@ export default function SavedTrips({
       {/* Dropdown */}
 
       {isOpen && (
-        <div className="mx-auto mt-3 max-w-3xl overflow-hidden rounded-xl border border-slate-800 bg-slate-900/80 shadow-2xl">
+        <div className="mx-auto mt-3 max-w-3xl overflow-hidden rounded-xl border border-amber-900/40 bg-stone-900/80 shadow-2xl">
 
           {/* Header */}
 
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <div className="flex items-center justify-between border-b border-amber-900/40 px-4 py-3">
 
             <div>
 
-              <p className="text-sm font-semibold text-slate-300">
+              <p className="text-sm font-semibold text-amber-100/80">
                 Saved Trips
               </p>
 
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-amber-200/30">
                 Your previous travel plans
               </p>
 
@@ -91,7 +91,7 @@ export default function SavedTrips({
                 isLoading
               }
 
-              className="rounded-lg px-3 py-2 text-xs font-medium text-blue-400 transition hover:bg-slate-800 hover:text-blue-300 disabled:opacity-50"
+              className="rounded-lg px-3 py-2 text-xs font-medium text-amber-400 transition hover:bg-stone-800 hover:text-blue-300 disabled:opacity-50"
             >
               {isLoading
                 ? "Refreshing..."
@@ -103,7 +103,7 @@ export default function SavedTrips({
           {/* Loading */}
 
           {isLoading && (
-            <div className="px-5 py-8 text-center text-sm text-slate-500">
+            <div className="px-5 py-8 text-center text-sm text-amber-200/40">
               Loading saved trips...
             </div>
           )}
@@ -120,11 +120,11 @@ export default function SavedTrips({
                   ✈️
                 </div>
 
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-amber-200/60">
                   No saved trips yet.
                 </p>
 
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-amber-200/30">
                   Generate a trip and
                   it will appear here.
                 </p>
@@ -138,7 +138,7 @@ export default function SavedTrips({
             trips.length >
             0 && (
 
-              <div className="divide-y divide-slate-800">
+              <div className="divide-y divide-amber-900/40">
 
                 {trips.map(
                   (trip) => (
@@ -148,7 +148,7 @@ export default function SavedTrips({
                         trip.id
                       }
 
-                      className="flex items-center justify-between gap-4 px-4 py-4 transition hover:bg-slate-950/70"
+                      className="flex items-center justify-between gap-4 px-4 py-4 transition hover:bg-stone-950/70"
                     >
 
                       {/* Trip Information */}
@@ -164,7 +164,7 @@ export default function SavedTrips({
                             }
 
                             {trip.country && (
-                              <span className="font-normal text-slate-500">
+                              <span className="font-normal text-amber-200/40">
                                 ,{" "}
                                 {
                                   trip.country
@@ -185,7 +185,7 @@ export default function SavedTrips({
 
                         </div>
 
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-amber-200/40">
 
                           {trip.days}{" "}
                           {trip.days ===
@@ -213,7 +213,7 @@ export default function SavedTrips({
 
                         </p>
 
-                        <p className="mt-1 text-[11px] text-slate-600">
+                        <p className="mt-1 text-[11px] text-amber-200/30">
                           Saved{" "}
                           {
                             formatDate(
@@ -239,7 +239,7 @@ export default function SavedTrips({
                             )
                           }
 
-                          className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
+                          className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-amber-500"
                         >
                           View →
                         </button>
@@ -278,3 +278,5 @@ export default function SavedTrips({
     </section>
   );
 }
+
+

@@ -5,9 +5,8 @@ uvicorn==0.52.1
 # ---- Request/response validation (app/main.py, app/trip.py, app/services/trip_service.py) ----
 pydantic==2.13.4
 
-# ---- Local LLM client, plus the httpx exceptions it leaks uncaught ----
-ollama==0.6.2
-httpx==0.28.1
+# ---- Google Gemini API client ----
+google-genai==1.19.0
 
 # ---- Outbound HTTP to open-meteo (app/services/weather_service.py) ----
 requests==2.34.2

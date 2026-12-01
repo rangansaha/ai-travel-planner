@@ -56,7 +56,7 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                     Weather data unavailable
                 </h3>
 
-                <p className="mt-2 text-slate-300">
+                <p className="mt-2 text-amber-100/80">
                     The weather service returned an unexpected response format.
                 </p>
             </section>
@@ -64,11 +64,11 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
     }
 
     return (
-        <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <section className="mt-6 rounded-2xl border border-amber-900/40 bg-stone-900 p-6">
 
             {/* Header */}
             <div className="mb-6">
-                <p className="text-sm font-semibold uppercase tracking-wider text-blue-400">
+                <p className="text-sm font-semibold uppercase tracking-wider text-amber-400">
                     Weather
                 </p>
 
@@ -76,7 +76,7 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                     {getWeatherIcon(current.weather_code)} {data.location}
                 </h3>
 
-                <p className="mt-1 text-slate-400">
+                <p className="mt-1 text-amber-200/60">
                     {data.country}
                 </p>
             </div>
@@ -84,8 +84,8 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
             {/* Current Weather */}
             <div className="grid gap-4 md:grid-cols-4">
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Current
                     </p>
 
@@ -93,14 +93,14 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                         {current.temperature_2m}°C
                     </p>
 
-                    <p className="mt-1 text-slate-300">
+                    <p className="mt-1 text-amber-100/80">
                         {getWeatherIcon(current.weather_code)}{" "}
                         {getWeatherDescription(current.weather_code)}
                     </p>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Feels like
                     </p>
 
@@ -109,8 +109,8 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                     </p>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Humidity
                     </p>
 
@@ -119,8 +119,8 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                     </p>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Rain chance
                     </p>
 
@@ -134,8 +134,8 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
             {/* Extra Current Details */}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Wind speed
                     </p>
 
@@ -144,8 +144,8 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                     </p>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 p-4">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-xl bg-stone-950 p-4">
+                    <p className="text-sm text-amber-200/60">
                         Precipitation
                     </p>
 
@@ -169,10 +169,10 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
 
                         <div
                             key={date}
-                            className="rounded-xl bg-slate-950 p-4 text-center"
+                            className="rounded-xl bg-stone-950 p-4 text-center"
                         >
 
-                            <p className="text-sm text-slate-400">
+                            <p className="text-sm text-amber-200/60">
                                 {new Date(date).toLocaleDateString(
                                     "en-IN",
                                     {
@@ -189,7 +189,7 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                                 )}
                             </p>
 
-                            <p className="text-sm text-slate-300">
+                            <p className="text-sm text-amber-100/80">
                                 {getWeatherDescription(
                                     daily.weather_code[index]
                                 )}
@@ -206,7 +206,7 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
                                 °C
                             </p>
 
-                            <p className="mt-1 text-xs text-blue-400">
+                            <p className="mt-1 text-xs text-amber-400">
                                 🌧️{" "}
                                 {
                                     daily
@@ -228,3 +228,4 @@ export default function WeatherCard({ weather }: WeatherCardProps) {
         </section>
     );
 }
+

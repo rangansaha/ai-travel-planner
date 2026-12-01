@@ -1,13 +1,14 @@
 import json
 import logging
 import os
+import re
 import threading
 import time
-from typing import Type, TypeVar
+from typing import Generator, Type, TypeVar
 
-import httpx
 from dotenv import load_dotenv
-from ollama import Client, ResponseError
+from google import genai
+from google.genai import types as genai_types
 from pydantic import BaseModel, ValidationError
 
 
@@ -19,50 +20,36 @@ T = TypeVar("T", bound=BaseModel)
 
 
 # ============================================================
-# ERRORS
+# ERRORS  (names kept identical — trip_service imports them)
 # ============================================================
 
 class OllamaError(RuntimeError):
-    """Base for every Ollama failure surfaced to callers."""
+    """Base for every LLM failure surfaced to callers."""
 
 
 class OllamaUnavailable(OllamaError):
-    """Could not reach the Ollama server."""
+    """Could not reach the LLM API."""
 
 
 class OllamaTimeout(OllamaError):
-    """Ollama did not respond within the configured timeout."""
+    """LLM did not respond within the configured timeout."""
 
 
 class OllamaBadOutput(OllamaError):
-    """Ollama responded but the payload was empty, truncated or off-schema."""
+    """LLM responded but the payload was empty, truncated or off-schema."""
 
 
 # ============================================================
 # CONFIG
 # ============================================================
 
-MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:latest")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
-# Always include the port: with a scheme but no port the ollama client
-# silently targets port 80, not 11434.
-HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
-
-# The ollama client's default timeout is None -- i.e. wait forever -- which
-# would pin a Starlette worker thread indefinitely on a hung model. Connect
-# fast, read slow: a cold model load plus a full itinerary legitimately takes
-# over a minute (measured 38-71s for 2-5 day plans on llama3.2).
-TIMEOUT = httpx.Timeout(
-    connect=5.0,
-    read=float(os.getenv("OLLAMA_READ_TIMEOUT", "300")),
-    write=30.0,
-    pool=5.0,
-)
-
-RETRIES = 2  # transport retries; total attempts = RETRIES + 1
+RETRIES = 2
 
 
-_client = None
+_client: genai.Client | None = None
 _client_lock = threading.Lock()
 
 
@@ -70,148 +57,98 @@ _client_lock = threading.Lock()
 # CLIENT
 # ============================================================
 
-def get_client() -> Client:
-    """Return the shared client, built on first use for connection pooling.
-
-    Built lazily, not at import: a malformed host raises ValueError inside the
-    Client constructor, which at import time would kill the whole process.
-    """
+def get_client() -> genai.Client:
+    """Return the shared Gemini client, built on first use."""
     global _client
 
     if _client is None:
         with _client_lock:
             if _client is None:
-                try:
-                    _client = Client(host=HOST, timeout=TIMEOUT)
-                except ValueError as exc:
+                if not GEMINI_API_KEY:
                     raise OllamaUnavailable(
-                        f"Invalid OLLAMA_HOST {HOST!r}: {exc}"
-                    ) from exc
+                        "GEMINI_API_KEY is not set. "
+                        "Get a free key at https://aistudio.google.com/app/apikey"
+                    )
+                _client = genai.Client(api_key=GEMINI_API_KEY)
 
     return _client
 
 
 def close_client():
-    """Release the httpx connection pool. Called on app shutdown."""
+    """No-op — the Gemini SDK manages its own connection pool."""
     global _client
-
     with _client_lock:
-        if _client is not None:
-            _client.close()
-            _client = None
+        _client = None
 
 
 # ============================================================
-# CHAT
+# HELPERS
 # ============================================================
 
-def _chat(
-    messages,
-    fmt=None,
-    num_predict: int = 4096,
-    seed: int = 42,
-    temperature: float = 0.0,
-):
-    """Call Ollama once, retrying only transient transport failures."""
+def _extract_json(text: str) -> str:
+    """Strip markdown code fences that Gemini sometimes adds."""
+    # ```json ... ``` or ``` ... ```
+    match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+    if match:
+        return match.group(1).strip()
+    return text.strip()
+
+
+def _gemini_call(prompt: str, *, json_mode: bool = False) -> str:
+    """Single synchronous Gemini call with retry on transient errors."""
     client = get_client()
-    last = None
+    last: Exception | None = None
+
+    config = genai_types.GenerateContentConfig(
+        temperature=0.0,
+        response_mime_type="application/json" if json_mode else "text/plain",
+    )
 
     for attempt in range(RETRIES + 1):
         try:
-            return client.chat(
+            response = client.models.generate_content(
                 model=MODEL,
-                messages=messages,
-                format=fmt,  # a JSON-schema dict passes straight through
-                stream=False,
-                options={
-                    # Deterministic by default, but the seed is caller-supplied:
-                    # a caller that rejects a response and asks again needs a
-                    # DIFFERENT sample, and temperature 0 with a fixed seed
-                    # returns the same bytes forever.
-                    "temperature": temperature,
-                    "top_p": 1.0,
-                    "seed": seed,
-                    "num_predict": num_predict,
-                    "num_ctx": 8192,
-                },
+                contents=prompt,
+                config=config,
             )
+            return response.text or ""
 
-        except ResponseError as exc:
-            # 4xx (missing model, bad request) is never transient.
-            if (
-                exc.status_code
-                and 500 <= exc.status_code < 600
-                and attempt < RETRIES
-            ):
-                last = exc
-                time.sleep(2 ** attempt)
-                continue
-
-            raise OllamaError(
-                f"Ollama returned {exc.status_code}: {exc.error}"
-            ) from exc
-
-        # MUST precede httpx.HTTPError -- TimeoutException is a subclass of it.
-        except httpx.TimeoutException as exc:
+        except Exception as exc:  # noqa: BLE001
             last = exc
+            err = str(exc).lower()
 
-            if attempt < RETRIES:
-                logger.warning("Ollama timed out (attempt %d)", attempt + 1)
-                time.sleep(2 ** attempt)
-                continue
+            # Quota / rate-limit — always transient.
+            if any(k in err for k in ("429", "quota", "rate")):
+                if attempt < RETRIES:
+                    wait = 2 ** attempt * 5  # 5s, 10s
+                    logger.warning(
+                        "Gemini rate-limited (attempt %d); waiting %ds", attempt + 1, wait
+                    )
+                    time.sleep(wait)
+                    continue
 
-            raise OllamaTimeout(
-                f"Ollama did not respond within {TIMEOUT.read}s"
-            ) from exc
+            # 5xx server errors — transient.
+            if any(k in err for k in ("500", "502", "503", "504", "internal")):
+                if attempt < RETRIES:
+                    time.sleep(2 ** attempt)
+                    continue
 
-        # ollama converts httpx.ConnectError into the BUILTIN ConnectionError.
-        except ConnectionError as exc:
-            last = exc
+            # Auth or bad request — not transient.
+            raise OllamaUnavailable(f"Gemini API error: {exc}") from exc
 
-            if attempt < RETRIES:
-                time.sleep(2 ** attempt)
-                continue
-
-            raise OllamaUnavailable(
-                f"Could not reach Ollama at {HOST}"
-            ) from exc
-
-        # Every other httpx transport error escapes chat() unwrapped.
-        except httpx.HTTPError as exc:
-            last = exc
-
-            if attempt < RETRIES:
-                time.sleep(2 ** attempt)
-                continue
-
-            raise OllamaUnavailable(f"{type(exc).__name__}: {exc}") from exc
-
-        # Bad arguments (e.g. OLLAMA_MODEL="") surface as pydantic errors.
-        except ValidationError as exc:
-            raise OllamaError(f"Invalid Ollama request: {exc}") from exc
-
-    raise OllamaError(f"Ollama failed after {RETRIES + 1} attempts: {last}")
+    raise OllamaUnavailable(f"Gemini failed after {RETRIES + 1} attempts: {last}")
 
 
 # ============================================================
-# PUBLIC API
+# PUBLIC API  (signatures identical to the old ollama_service)
 # ============================================================
 
 def ask_ollama(prompt: str) -> str:
     """Free-text call. Used by POST /ai/test."""
-    response = _chat(
-        [
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ]
-    )
-
-    content = (response.message.content or "").strip()
+    content = _gemini_call(prompt, json_mode=False).strip()
 
     if not content:
-        raise OllamaBadOutput("Ollama returned an empty response.")
+        raise OllamaBadOutput("Gemini returned an empty response.")
 
     return content
 
@@ -225,117 +162,32 @@ def ask_ollama_json(
     seed: int = 42,
     temperature: float = 0.0,
 ) -> T:
-    """Constrain generation to schema_model, then parse and validate.
-
-    format=<schema> constrains the sampler but does NOT guarantee parseable
-    JSON: generation cut off at num_predict yields truncated JSON with
-    done_reason == "length". So check content, check done_reason, then parse.
-    """
-    fmt = schema if schema is not None else schema_model.model_json_schema()
-
-    response = _chat(
-        [
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        fmt=fmt,
-        num_predict=num_predict,
-        seed=seed,
-        temperature=temperature,
+    """Return a validated Pydantic model parsed from Gemini's JSON output."""
+    schema_hint = json.dumps(
+        schema if schema is not None else schema_model.model_json_schema(),
+        indent=2,
+    )
+    full_prompt = (
+        f"{prompt}\n\n"
+        f"Respond with ONLY valid JSON that matches this schema:\n{schema_hint}"
     )
 
-    content = (response.message.content or "").strip()  # content is Optional[str]
+    raw = _gemini_call(full_prompt, json_mode=True)
+    content = _extract_json(raw)
 
     if not content:
-        raise OllamaBadOutput("Ollama returned an empty response.")
-
-    if response.done_reason == "length":
-        raise OllamaBadOutput(
-            "Ollama's response was cut off before the JSON was complete. "
-            "Try a shorter trip."
-        )
+        raise OllamaBadOutput("Gemini returned an empty response.")
 
     try:
         return schema_model.model_validate(json.loads(content))
     except (json.JSONDecodeError, ValidationError) as exc:
-        logger.warning("Ollama returned unusable JSON: %.300s", content)
-        raise OllamaBadOutput("Ollama returned a malformed trip plan.") from exc
+        logger.warning("Gemini returned unusable JSON: %.300s", content)
+        raise OllamaBadOutput("Gemini returned a malformed trip plan.") from exc
 
 
 # ============================================================
-# STREAMING CHAT
+# STREAMING
 # ============================================================
-
-def _chat_stream(
-    messages,
-    fmt=None,
-    num_predict: int = 4096,
-    seed: int = 42,
-    temperature: float = 0.0,
-):
-    """Yield content tokens as they arrive from Ollama.
-
-    No transport-level retries: a broken stream cannot be resumed, so the
-    caller (trip_service.stream_trip_plan) handles retry-at-a-higher-level.
-    """
-    client = get_client()
-
-    try:
-        stream = client.chat(
-            model=MODEL,
-            messages=messages,
-            format=fmt,
-            stream=True,
-            options={
-                "temperature": temperature,
-                "top_p": 1.0,
-                "seed": seed,
-                "num_predict": num_predict,
-                "num_ctx": 8192,
-            },
-        )
-
-        done_reason = None
-
-        for chunk in stream:
-            content = chunk.message.content or ""
-
-            if content:
-                yield content
-
-            # The last chunk carries done_reason.
-            if getattr(chunk, "done", False):
-                done_reason = getattr(chunk, "done_reason", None)
-
-        if done_reason == "length":
-            raise OllamaBadOutput(
-                "Ollama's response was cut off before the JSON was complete. "
-                "Try a shorter trip."
-            )
-
-    except ResponseError as exc:
-        raise OllamaError(
-            f"Ollama returned {exc.status_code}: {exc.error}"
-        ) from exc
-
-    except httpx.TimeoutException as exc:
-        raise OllamaTimeout(
-            f"Ollama did not respond within {TIMEOUT.read}s"
-        ) from exc
-
-    except ConnectionError as exc:
-        raise OllamaUnavailable(
-            f"Could not reach Ollama at {HOST}"
-        ) from exc
-
-    except httpx.HTTPError as exc:
-        raise OllamaUnavailable(f"{type(exc).__name__}: {exc}") from exc
-
-    except ValidationError as exc:
-        raise OllamaError(f"Invalid Ollama request: {exc}") from exc
-
 
 def stream_ollama_json(
     prompt: str,
@@ -344,24 +196,38 @@ def stream_ollama_json(
     num_predict: int = 4096,
     seed: int = 42,
     temperature: float = 0.0,
-):
-    """Yield raw content tokens for SSE streaming.
+) -> Generator[str, None, None]:
+    """Stream JSON tokens from Gemini using the streaming API.
 
-    Unlike ask_ollama_json, this does NOT parse or validate — the caller
-    accumulates and validates after the stream ends.
+    Yields raw text chunks as they arrive, exactly like the old Ollama version,
+    so trip_service.stream_trip_plan needs no changes.
     """
-    fmt = schema
+    client = get_client()
 
-    yield from _chat_stream(
-        [
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        fmt=fmt,
-        num_predict=num_predict,
-        seed=seed,
-        temperature=temperature,
+    schema_hint = json.dumps(schema, indent=2)
+    full_prompt = (
+        f"{prompt}\n\n"
+        f"Respond with ONLY valid JSON that matches this schema:\n{schema_hint}"
     )
+
+    config = genai_types.GenerateContentConfig(
+        temperature=0.0,
+        response_mime_type="application/json",
+    )
+
+    try:
+        for chunk in client.models.generate_content_stream(
+            model=MODEL,
+            contents=full_prompt,
+            config=config,
+        ):
+            text = chunk.text or ""
+            if text:
+                yield text
+
+    except Exception as exc:  # noqa: BLE001
+        err = str(exc).lower()
+        if any(k in err for k in ("timeout", "deadline")):
+            raise OllamaTimeout(f"Gemini stream timed out: {exc}") from exc
+        raise OllamaUnavailable(f"Gemini stream error: {exc}") from exc
 

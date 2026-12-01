@@ -10,7 +10,7 @@ export default function TravelTips({
     }
 
     return (
-        <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+        <section className="mt-6 rounded-2xl border border-amber-900/40 bg-stone-900 p-6 sm:p-8">
             <h3 className="text-2xl font-bold">
                 💡 Travel tips
             </h3>
@@ -19,7 +19,7 @@ export default function TravelTips({
                 {tips.map((tip, index) => (
                     <li
                         key={index}
-                        className="rounded-xl bg-slate-950 p-4 text-slate-300"
+                        className="rounded-xl bg-stone-950 p-4 text-amber-100/80"
                     >
                         {tip}
                     </li>

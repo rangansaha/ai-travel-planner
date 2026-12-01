@@ -1,6 +1,7 @@
 import os
 import threading
 from contextlib import contextmanager
+from urllib.parse import parse_qs, unquote, urlparse
 
 import psycopg2
 from psycopg2 import pool as pg_pool  # NOT set up by a bare `import psycopg2`
@@ -11,13 +12,37 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-DB_CONFIG = {
-    "host": os.getenv("DB_HOST", "localhost"),
-    "port": os.getenv("DB_PORT", "5432"),
-    "database": os.getenv("DB_NAME", "ai_travel_planner"),
-    "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("DB_PASSWORD"),
-}
+def _build_db_config() -> dict:
+    """Build psycopg2 connection kwargs from DATABASE_URL or DB_* env vars."""
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if database_url:
+        parsed = urlparse(database_url)
+        query = parse_qs(parsed.query)
+        config = {
+            "host": parsed.hostname or "localhost",
+            "port": str(parsed.port or 5432),
+            "database": parsed.path.lstrip("/") or "ai_travel_planner",
+            "user": unquote(parsed.username) if parsed.username else "postgres",
+            "password": unquote(parsed.password) if parsed.password else None,
+        }
+        if "sslmode" in query and query["sslmode"]:
+            config["sslmode"] = query["sslmode"][0]
+        return config
+
+    config = {
+        "host": os.getenv("DB_HOST", "localhost"),
+        "port": os.getenv("DB_PORT", "5432"),
+        "database": os.getenv("DB_NAME", "ai_travel_planner"),
+        "user": os.getenv("DB_USER", "postgres"),
+        "password": os.getenv("DB_PASSWORD"),
+    }
+    sslmode = os.getenv("DB_SSLMODE", "").strip()
+    if sslmode:
+        config["sslmode"] = sslmode
+    return config
+
+
+DB_CONFIG = _build_db_config()
 
 
 # Starlette runs sync `def` endpoints in anyio's worker threadpool, whose

@@ -20,7 +20,7 @@ function ActivityCard({
 
     return (
         <div>
-            <p className="mb-3 text-sm font-semibold text-blue-400">
+            <p className="mb-3 text-sm font-semibold text-amber-400">
                 {icon} {label}
             </p>
 
@@ -28,7 +28,7 @@ function ActivityCard({
                 📍 {place}
             </h5>
 
-            <p className="mt-2 leading-6 text-slate-300">
+            <p className="mt-2 leading-6 text-amber-100/80">
                 {description}
             </p>
 
@@ -39,7 +39,7 @@ function ActivityCard({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-block rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-blue-400 transition hover:bg-slate-800"
+                    className="mt-4 inline-block rounded-lg border border-amber-900/40 px-4 py-2 text-sm font-semibold text-amber-400 transition hover:bg-stone-800"
                 >
                     🗺️ View on Map
                 </a>
@@ -62,11 +62,11 @@ export default function Itinerary({
                 {(days || []).map((day, idx) => (
                     <article
                         key={day.day || idx + 1}
-                        className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900"
+                        className="overflow-hidden rounded-2xl border border-amber-900/40 bg-stone-900"
                     >
 
                         {/* Day Header */}
-                        <div className="border-b border-slate-800 bg-slate-950 px-6 py-6">
+                        <div className="border-b border-amber-900/40 bg-stone-950 px-6 py-6">
                             <h4 className="text-2xl font-bold">
                                 Day {day.day || idx + 1}
                             </h4>
