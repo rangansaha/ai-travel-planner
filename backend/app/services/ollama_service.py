@@ -44,9 +44,23 @@ class OllamaBadOutput(OllamaError):
 # ============================================================
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+FALLBACK_MODELS = (
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.8-flash",
+)
 
 RETRIES = 2
+
+
+def _candidate_models() -> list[str]:
+    """Primary configured model followed by unique fallback models."""
+    seen = []
+    for m in (MODEL, *FALLBACK_MODELS):
+        if m and m not in seen:
+            seen.append(m)
+    return seen
 
 
 _client: genai.Client | None = None
@@ -95,7 +109,7 @@ def _extract_json(text: str) -> str:
 
 
 def _gemini_call(prompt: str, *, json_mode: bool = False) -> str:
-    """Single synchronous Gemini call with retry on transient errors."""
+    """Single synchronous Gemini call with retry and model fallback."""
     client = get_client()
     last: Exception | None = None
 
@@ -104,39 +118,50 @@ def _gemini_call(prompt: str, *, json_mode: bool = False) -> str:
         response_mime_type="application/json" if json_mode else "text/plain",
     )
 
-    for attempt in range(RETRIES + 1):
-        try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=prompt,
-                config=config,
-            )
-            return response.text or ""
+    for model_name in _candidate_models():
+        for attempt in range(RETRIES + 1):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=config,
+                )
+                return response.text or ""
 
-        except Exception as exc:  # noqa: BLE001
-            last = exc
-            err = str(exc).lower()
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                err = str(exc).lower()
 
-            # Quota / rate-limit — always transient.
-            if any(k in err for k in ("429", "quota", "rate")):
-                if attempt < RETRIES:
-                    wait = 2 ** attempt * 5  # 5s, 10s
-                    logger.warning(
-                        "Gemini rate-limited (attempt %d); waiting %ds", attempt + 1, wait
-                    )
-                    time.sleep(wait)
-                    continue
+                # Quota / rate-limit — retry briefly, then try fallback model.
+                if any(k in err for k in ("429", "quota", "rate")):
+                    if attempt < RETRIES:
+                        wait = 2 ** attempt * 5  # 5s, 10s
+                        logger.warning(
+                            "Gemini (%s) rate-limited (attempt %d); waiting %ds",
+                            model_name,
+                            attempt + 1,
+                            wait,
+                        )
+                        time.sleep(wait)
+                        continue
+                    break
 
-            # 5xx server errors — transient.
-            if any(k in err for k in ("500", "502", "503", "504", "internal")):
-                if attempt < RETRIES:
-                    time.sleep(2 ** attempt)
-                    continue
+                # 5xx or 404 (high demand / retired) — retry 5xx, then fall back.
+                if any(k in err for k in ("500", "502", "503", "504", "internal")):
+                    if attempt < RETRIES:
+                        time.sleep(2 ** attempt)
+                        continue
+                    logger.warning("Gemini (%s) unavailable; trying fallback", model_name)
+                    break
 
-            # Auth or bad request — not transient.
-            raise OllamaUnavailable(f"Gemini API error: {exc}") from exc
+                if "404" in err or "not_found" in err:
+                    logger.warning("Gemini (%s) not found; trying fallback", model_name)
+                    break
 
-    raise OllamaUnavailable(f"Gemini failed after {RETRIES + 1} attempts: {last}")
+                # Auth or bad request — not transient.
+                raise OllamaUnavailable(f"Gemini API error: {exc}") from exc
+
+    raise OllamaUnavailable(f"Gemini failed after trying fallback models: {last}")
 
 
 # ============================================================
@@ -215,19 +240,32 @@ def stream_ollama_json(
         response_mime_type="application/json",
     )
 
-    try:
-        for chunk in client.models.generate_content_stream(
-            model=MODEL,
-            contents=full_prompt,
-            config=config,
-        ):
-            text = chunk.text or ""
-            if text:
-                yield text
+    last: Exception | None = None
+    for model_name in _candidate_models():
+        yielded = False
+        try:
+            for chunk in client.models.generate_content_stream(
+                model=model_name,
+                contents=full_prompt,
+                config=config,
+            ):
+                text = chunk.text or ""
+                if text:
+                    yielded = True
+                    yield text
+            return
 
-    except Exception as exc:  # noqa: BLE001
-        err = str(exc).lower()
-        if any(k in err for k in ("timeout", "deadline")):
-            raise OllamaTimeout(f"Gemini stream timed out: {exc}") from exc
-        raise OllamaUnavailable(f"Gemini stream error: {exc}") from exc
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            err = str(exc).lower()
+            if any(k in err for k in ("timeout", "deadline")):
+                raise OllamaTimeout(f"Gemini stream timed out: {exc}") from exc
+            if not yielded and any(
+                k in err for k in ("503", "500", "502", "504", "429", "404", "not_found", "quota", "rate", "internal")
+            ):
+                logger.warning("Gemini stream (%s) failed before output; trying fallback", model_name)
+                continue
+            raise OllamaUnavailable(f"Gemini stream error: {exc}") from exc
+
+    raise OllamaUnavailable(f"Gemini stream failed on all models: {last}")
 

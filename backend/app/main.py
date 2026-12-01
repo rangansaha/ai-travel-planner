@@ -114,7 +114,7 @@ def _ai_http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, OllamaUnavailable):
         return HTTPException(
             503,
-            "The AI service is unavailable. Is Ollama running?"
+            "The AI service is temporarily unavailable. Please try again in a moment."
         )
 
     if isinstance(exc, (InvalidTripPlan, OllamaBadOutput)):

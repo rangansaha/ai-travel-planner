@@ -191,9 +191,8 @@ def test_unavailable_maps_to_503_and_names_ollama(
 
     response = client.post("/trip/plan", json=make_trip().model_dump())
 
-    # Naming Ollama is the point: it tells the user what to go and start.
     assert response.status_code == 503
-    assert "Ollama" in response.json()["detail"]
+    assert "unavailable" in response.json()["detail"].lower()
 
 
 def test_invalid_trip_plan_reason_reaches_the_browser_verbatim(

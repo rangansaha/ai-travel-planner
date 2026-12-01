@@ -139,7 +139,8 @@ def test_every_module_exception_is_an_ollama_error():
 # RETRY & ERROR HANDLING
 # ============================================================
 
-def test_rate_limit_429_is_retried_with_backoff(make_client, sleeps):
+def test_rate_limit_429_is_retried_with_backoff(make_client, sleeps, monkeypatch):
+    monkeypatch.setattr(ollama_service, "FALLBACK_MODELS", ())
     client = make_client(RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded"))
 
     with pytest.raises(OllamaUnavailable) as excinfo:
@@ -150,7 +151,8 @@ def test_rate_limit_429_is_retried_with_backoff(make_client, sleeps):
     assert sleeps == [2 ** attempt * 5 for attempt in range(RETRIES)]
 
 
-def test_5xx_error_is_retried_with_backoff(make_client, sleeps):
+def test_5xx_error_is_retried_with_backoff(make_client, sleeps, monkeypatch):
+    monkeypatch.setattr(ollama_service, "FALLBACK_MODELS", ())
     client = make_client(RuntimeError("503 Service Unavailable"))
 
     with pytest.raises(OllamaUnavailable):
@@ -158,6 +160,20 @@ def test_5xx_error_is_retried_with_backoff(make_client, sleeps):
 
     assert len(client.calls) == ATTEMPTS
     assert sleeps == [2 ** attempt for attempt in range(RETRIES)]
+
+
+def test_fallback_model_used_on_503(make_client, sleeps, monkeypatch):
+    monkeypatch.setattr(ollama_service, "MODEL", "model-a")
+    monkeypatch.setattr(ollama_service, "FALLBACK_MODELS", ("model-b",))
+    client = make_client(
+        RuntimeError("503 Service Unavailable"),
+        RuntimeError("503 Service Unavailable"),
+        RuntimeError("503 Service Unavailable"),
+        _gemini_response("Fallback worked"),
+    )
+
+    assert ask_ollama("Plan me a trip.") == "Fallback worked"
+    assert client.calls[-1]["model"] == "model-b"
 
 
 def test_non_transient_error_is_not_retried(make_client, sleeps):
