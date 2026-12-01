@@ -15,7 +15,7 @@ An AI-powered travel planning application that creates personalized trip itinera
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?style=for-the-badge&logo=fastapi)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=for-the-badge&logo=postgresql)
-![Ollama](https://img.shields.io/badge/Ollama-AI-black?style=for-the-badge)
+![Google Gemini](https://img.shields.io/badge/Google%20Gemini-AI-4285F4?style=for-the-badge&logo=googlegemini)
 
 <br>
 
@@ -141,7 +141,7 @@ The frontend features a dark, modern interface with:
              ┌───────────┘   └────────────┐
              ▼                            ▼
       ┌──────────────┐             ┌──────────────┐
-      │ AI / Ollama  │             │   Weather    │
+      │ AI / Gemini  │             │   Weather    │
       │   Service    │             │   Service    │
       └──────┬───────┘             └──────────────┘
              │
@@ -162,36 +162,36 @@ The frontend features a dark, modern interface with:
 |---|---|
 | **Python 3.13** | A virtual environment already exists at `backend/venv` |
 | **Node.js 20+** | Required by Next.js 16 |
-| **PostgreSQL** | Running, with a database matching `DB_NAME` |
-| **[Ollama](https://ollama.com)** | Running, with the model pulled |
-
-Pull the model once:
-
-```bash
-ollama pull llama3.2:latest
-```
+| **PostgreSQL** | Local PostgreSQL or a cloud Postgres (e.g. Supabase / Neon) |
+| **[Google Gemini API Key](https://aistudio.google.com/app/apikey)** | Free tier available |
 
 ---
 
 ### 1. Configure the backend
 
-`backend/.env` holds the database connection (it is gitignored — create it if missing):
+`backend/.env` holds your API key and database connection (it is gitignored — create it from `backend/.env.example` if missing):
 
 ```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=ai_travel_planner
-DB_USER=postgres
-DB_PASSWORD=your_password
+GEMINI_API_KEY=your_gemini_api_key_here
+
+# Option A: single connection string (recommended for Supabase / Neon)
+DATABASE_URL=postgresql://user:password@host:5432/dbname?sslmode=require
+
+# Option B: individual fields (local Postgres)
+# DB_HOST=localhost
+# DB_PORT=5432
+# DB_NAME=ai_travel_planner
+# DB_USER=postgres
+# DB_PASSWORD=your_password
 ```
 
 Everything else has a working default and only needs setting to override it:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OLLAMA_MODEL` | `llama3.2:latest` | Model used to generate itineraries |
-| `OLLAMA_HOST` | `http://127.0.0.1:11434` | **Always include the port** — with a scheme but no port, the client silently targets port 80 |
-| `OLLAMA_READ_TIMEOUT` | `300` | Seconds to wait for one generation |
+| `GEMINI_MODEL` | `gemini-3-flash-preview` | Primary Gemini model (with automatic fallback on `503`/`429`) |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed frontend origins |
+| `DB_SSLMODE` | *(unset)* | Set to `require` when using individual `DB_*` fields with cloud Postgres |
 | `DB_POOL_MIN` | `2` | Connections kept warm |
 | `DB_POOL_MAX` | `40` | Matches the anyio worker-thread limit for sync endpoints |
 
@@ -229,14 +229,15 @@ Opens on **http://localhost:3000**.
 
 ---
 
-### ⚠️ The ports are not currently configurable
+### 🔧 Frontend & Deployment Configuration
 
-The frontend hardcodes `http://127.0.0.1:8000` in four places, and the backend's CORS policy allows frontend origins only on port 3000. Changing either port means editing both sides.
+The frontend reads the backend URL from `NEXT_PUBLIC_API_URL` (defaulting to `http://127.0.0.1:8000` locally in `frontend/lib/api.ts`). For production:
 
-| Service | Port | Fixed in |
+| Service | Platform | Key Environment Variables |
 |---|---|---|
-| Frontend | 3000 | `backend/app/main.py` (CORS allowlist) |
-| Backend | 8000 | `frontend/app/page.tsx` (four `fetch` calls) |
+| **Frontend** | Vercel (`frontend/`) | `NEXT_PUBLIC_API_URL=https://your-backend.onrender.com` |
+| **Backend** | Render (`backend/`) | `GEMINI_API_KEY`, `DATABASE_URL`, `CORS_ORIGINS=https://your-app.vercel.app` |
+| **Database** | Supabase | PostgreSQL (Session pooler URI with `?sslmode=require`) |
 
 ---
 
