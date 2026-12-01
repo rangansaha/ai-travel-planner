@@ -257,9 +257,12 @@ export function useTripPlanner() {
 
       const query = params.toString();
 
+      const primaryDestination =
+        destinationName.split(",")[0]?.trim() || destinationName.trim();
+
       const url =
         api(`/weather/${encodeURIComponent(
-          destinationName.trim()
+          primaryDestination
         )}`) +
         (query ? `?${query}` : "");
 

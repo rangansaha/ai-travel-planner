@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+
+import { COUNTRIES, getRegionsForCountry } from "@/lib/destinations";
+
 // The budget range lives here and nowhere else. It is read by the number
 // input, the slider, the two end labels and the fill indicator -- when those
 // were five copies of the same literal, raising the cap meant the "₹2,00,000"
@@ -54,8 +58,79 @@ export default function TripForm({
         Math.max(0, ((budget - BUDGET_MIN) / (BUDGET_MAX - BUDGET_MIN)) * 100)
     );
 
+    const [countryOpen, setCountryOpen] = useState(false);
+    const [placesOpen, setPlacesOpen] = useState(false);
+    const [placeQuery, setPlaceQuery] = useState("");
+
+    const countryRef = useRef<HTMLDivElement>(null);
+    const placesRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        function handleClickOutside(event: MouseEvent) {
+            if (
+                countryRef.current &&
+                !countryRef.current.contains(event.target as Node)
+            ) {
+                setCountryOpen(false);
+            }
+            if (
+                placesRef.current &&
+                !placesRef.current.contains(event.target as Node)
+            ) {
+                setPlacesOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    const selectedPlaces = destination
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    function updatePlaces(next: string[]) {
+        setDestination(next.join(", "));
+    }
+
+    function togglePlace(place: string) {
+        const exists = selectedPlaces.some(
+            (p) => p.toLowerCase() === place.toLowerCase()
+        );
+        if (exists) {
+            updatePlaces(
+                selectedPlaces.filter(
+                    (p) => p.toLowerCase() !== place.toLowerCase()
+                )
+            );
+        } else {
+            updatePlaces([...selectedPlaces, place]);
+        }
+    }
+
+    function addCustomPlace(raw: string) {
+        const trimmed = raw.trim();
+        if (!trimmed) return;
+        const exists = selectedPlaces.some(
+            (p) => p.toLowerCase() === trimmed.toLowerCase()
+        );
+        if (!exists) {
+            updatePlaces([...selectedPlaces, trimmed]);
+        }
+        setPlaceQuery("");
+    }
+
+    const filteredCountries = COUNTRIES.filter((c) =>
+        c.toLowerCase().includes(country.trim().toLowerCase())
+    );
+
+    const countryRegions = getRegionsForCountry(country);
+    const filteredRegions = countryRegions.filter((r) =>
+        r.toLowerCase().includes(placeQuery.trim().toLowerCase())
+    );
+
     return (
-        <section className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-amber-900/40 bg-stone-900/80 shadow-2xl shadow-black/20">
+        <section className="mx-auto max-w-5xl rounded-2xl border border-amber-900/40 bg-stone-900/80 shadow-2xl shadow-black/20">
 
             {/* =========================
           HEADER
@@ -83,41 +158,192 @@ export default function TripForm({
       ========================== */}
             <div className="space-y-7 px-8 py-8">
 
-                {/* DESTINATION */}
-                <div>
+                {/* COUNTRY (FIRST) */}
+                <div ref={countryRef} className="relative">
                     <label className="mb-2 block text-sm font-semibold text-amber-100">
-                        📍 Where do you want to go?
-                    </label>
-
-                    <input
-                        type="text"
-                        value={destination}
-                        onChange={(e) => setDestination(e.target.value)}
-                        placeholder="e.g. Goa, Manali, Paris, Tokyo"
-                        className="w-full rounded-xl border border-amber-900/40 bg-stone-950 px-4 py-4 text-white placeholder:text-amber-200/20 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
-                    />
-
-                    <p className="mt-2 text-xs text-amber-200/40">
-                        🌎 National and international destinations are supported.
-                    </p>
-                </div>
-
-                {/* COUNTRY */}
-                <div>
-                    <label className="mb-2 block text-sm font-semibold text-amber-100">
-                        🌍 Country
+                        🌍 Select Country
                     </label>
 
                     <input
                         type="text"
                         value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        placeholder="e.g. India, France, Japan, Italy"
+                        onFocus={() => setCountryOpen(true)}
+                        onChange={(e) => {
+                            const nextCountry = e.target.value;
+                            if (
+                                nextCountry.trim().toLowerCase() !==
+                                country.trim().toLowerCase()
+                            ) {
+                                setDestination("");
+                                setPlaceQuery("");
+                            }
+                            setCountry(nextCountry);
+                            setCountryOpen(true);
+                        }}
+                        placeholder="e.g. India, Japan, France, Italy"
                         className="w-full rounded-xl border border-amber-900/40 bg-stone-950 px-4 py-4 text-white placeholder:text-amber-200/20 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                     />
 
+                    {countryOpen && filteredCountries.length > 0 && (
+                        <ul className="absolute z-20 mt-2 max-h-60 w-full overflow-y-auto rounded-xl border border-amber-900/50 bg-stone-950 p-1.5 shadow-2xl">
+                            {filteredCountries.map((c) => {
+                                const isSelected =
+                                    c.toLowerCase() === country.trim().toLowerCase();
+                                return (
+                                    <li key={c}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (!isSelected) {
+                                                    setDestination("");
+                                                    setPlaceQuery("");
+                                                }
+                                                setCountry(c);
+                                                setCountryOpen(false);
+                                                setPlacesOpen(true);
+                                            }}
+                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                                                isSelected
+                                                    ? "bg-amber-500/20 font-semibold text-amber-300"
+                                                    : "text-amber-100 hover:bg-stone-900"
+                                            }`}
+                                        >
+                                            <span>{c}</span>
+                                            {isSelected && <span>✓</span>}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+
                     <p className="mt-2 text-xs text-amber-200/40">
-                        Enter the country to make the weather location exact.
+                        Choose a country from the list or type any country name.
+                    </p>
+                </div>
+
+                {/* PLACES / REGIONS (MULTI-SELECT ACCORDING TO COUNTRY) */}
+                <div ref={placesRef} className="relative">
+                    <label className="mb-2 block text-sm font-semibold text-amber-100">
+                        📍 Select Places / Regions
+                        {country.trim() ? ` in ${country.trim()}` : ""}
+                    </label>
+
+                    {selectedPlaces.length > 0 && (
+                        <div className="mb-3 flex flex-wrap gap-2">
+                            {selectedPlaces.map((place) => (
+                                <span
+                                    key={place}
+                                    className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-sm font-medium text-amber-200"
+                                >
+                                    {place}
+                                    <button
+                                        type="button"
+                                        onClick={() => togglePlace(place)}
+                                        aria-label={`Remove ${place}`}
+                                        className="text-amber-300/80 transition hover:text-white"
+                                    >
+                                        ×
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="flex gap-2">
+                        <input
+                            type="text"
+                            value={placeQuery}
+                            onFocus={() => setPlacesOpen(true)}
+                            onChange={(e) => {
+                                setPlaceQuery(e.target.value);
+                                setPlacesOpen(true);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addCustomPlace(placeQuery);
+                                }
+                            }}
+                            placeholder={
+                                country.trim()
+                                    ? `Click to pick regions in ${country.trim()} or type a place...`
+                                    : "Select a country first, or type a place..."
+                            }
+                            className="w-full rounded-xl border border-amber-900/40 bg-stone-950 px-4 py-4 text-white placeholder:text-amber-200/20 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+                        />
+
+                        {placeQuery.trim() && (
+                            <button
+                                type="button"
+                                onClick={() => addCustomPlace(placeQuery)}
+                                className="shrink-0 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                            >
+                                + Add
+                            </button>
+                        )}
+                    </div>
+
+                    {placesOpen &&
+                        (filteredRegions.length > 0 || placeQuery.trim()) && (
+                            <ul className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-amber-900/50 bg-stone-950 p-1.5 shadow-2xl">
+                                {filteredRegions.map((region) => {
+                                    const isSelected = selectedPlaces.some(
+                                        (p) =>
+                                            p.toLowerCase() ===
+                                            region.toLowerCase()
+                                    );
+                                    return (
+                                        <li key={region}>
+                                            <button
+                                                type="button"
+                                                onClick={() => togglePlace(region)}
+                                                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                                                    isSelected
+                                                        ? "bg-amber-500/20 font-semibold text-amber-300"
+                                                        : "text-amber-100 hover:bg-stone-900"
+                                                }`}
+                                            >
+                                                <span>{region}</span>
+                                                <span
+                                                    className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${
+                                                        isSelected
+                                                            ? "border-amber-500 bg-amber-500 text-stone-950"
+                                                            : "border-amber-900/60"
+                                                    }`}
+                                                >
+                                                    {isSelected ? "✓" : ""}
+                                                </span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+
+                                {placeQuery.trim() &&
+                                    !filteredRegions.some(
+                                        (r) =>
+                                            r.toLowerCase() ===
+                                            placeQuery.trim().toLowerCase()
+                                    ) && (
+                                        <li>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    addCustomPlace(placeQuery)
+                                                }
+                                                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm text-amber-300 transition hover:bg-stone-900"
+                                            >
+                                                <span>
+                                                    + Add &ldquo;{placeQuery.trim()}&rdquo;
+                                                </span>
+                                            </button>
+                                        </li>
+                                    )}
+                            </ul>
+                        )}
+
+                    <p className="mt-2 text-xs text-amber-200/40">
+                        🌎 Select one or multiple regions from the dropdown, or type your own and press Enter.
                     </p>
                 </div>
 
