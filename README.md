@@ -1,6 +1,8 @@
 <div align="center">
 
-# ✈️ AI Travel Planner
+<img src="frontend/app/icon.svg" alt="AI Travel Planner Logo" width="80" height="80" />
+
+# AI Travel Planner
 
 ### Plan smarter. Travel better. ✨
 
